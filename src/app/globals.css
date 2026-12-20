@@ -1,14 +1,261 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Civic Ledger & Board Blue design tokens (grounded in Punjab TechEd emblem) */
 :root {
-  --background: #f1f5f9;
-  --foreground: #0f172a;
+  --surface-canvas: #eaedf1;
+  --surface-paper: #ffffff;
+  --surface-subtle: #f4f6f9;
+  --surface-hover: #edf1f6;
+  --ink: #152033;
+  --ink-muted: #505d72;
+  --ink-subtle: #667389;
+  --rule: #d3d9e2;
+  --rule-strong: #b8c2d0;
+  --accent: #0a1a78;
+  --accent-hover: #07135c;
+  --accent-ink: #ffffff;
+  --accent-soft: #eef1fa;
+  --accent-soft-border: #c5cde8;
+  --verified: #166534;
+  --verified-soft: #edf7f0;
+  --verified-border: #b6d9c1;
+  --danger: #9f1239;
+  --danger-soft: #fdf2f4;
+  --danger-border: #f2c6d0;
+  --warning: #92400e;
+  --warning-soft: #fffbeb;
+  --warning-border: #fcd34d;
+  --bar-theory: #4765a3;
+  --bar-both: #1d6f63;
+  --focus-ring: #2544a8;
+  --background: var(--surface-canvas);
+  --foreground: var(--ink);
+}
+
+:root.dark {
+  --surface-canvas: #111722;
+  --surface-paper: #182130;
+  --surface-subtle: #1f2a3c;
+  --surface-hover: #253348;
+  --ink: #e8edf4;
+  --ink-muted: #9aa8bd;
+  --ink-subtle: #8090a8;
+  --rule: #2b384d;
+  --rule-strong: #3b4b65;
+  --accent: #7da2ff;
+  --accent-hover: #2f51bd;
+  --accent-ink: #ffffff;
+  --accent-btn: #2544a8;
+  --accent-soft: rgba(125, 162, 255, 0.14);
+  --accent-soft-border: rgba(125, 162, 255, 0.34);
+  --verified: #5ad18f;
+  --verified-soft: rgba(22, 101, 52, 0.25);
+  --verified-border: rgba(90, 209, 143, 0.35);
+  --danger: #fda4af;
+  --danger-soft: rgba(159, 18, 57, 0.25);
+  --danger-border: rgba(253, 164, 175, 0.35);
+  --warning: #fcd34d;
+  --warning-soft: rgba(146, 64, 14, 0.28);
+  --warning-border: rgba(252, 211, 77, 0.38);
+  --bar-theory: #6b8fd4;
+  --bar-both: #3aa394;
+  --focus-ring: #7da2ff;
+  --background: var(--surface-canvas);
+  --foreground: var(--ink);
+}
+
+:root {
+  --accent-btn: #0a1a78;
+}
+
+@theme inline {
+  --font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background: var(--surface-canvas);
+  color: var(--ink);
+  font-family: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+}
+
+:where(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.content-visibility-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+
+/* GPU-composited loading animations (transform & opacity only) */
+:root {
+  --shimmer-sheen: rgba(255, 255, 255, 0.72);
+  --progress-glow: rgba(10, 26, 120, 0.18);
+}
+
+:root.dark {
+  --shimmer-sheen: rgba(148, 175, 224, 0.12);
+  --progress-glow: rgba(125, 162, 255, 0.28);
+}
+
+@keyframes ledger-shimmer-sweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.ledger-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface-subtle);
+}
+
+.ledger-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--shimmer-sheen) 50%,
+    transparent 100%
+  );
+  animation: ledger-shimmer-sweep 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@keyframes ledger-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ledger-spin-reverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes ledger-arc-dash {
+  0% {
+    stroke-dasharray: 18 110;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 76 110;
+    stroke-dashoffset: -28;
+  }
+  100% {
+    stroke-dasharray: 18 110;
+    stroke-dashoffset: -128;
+  }
+}
+
+@keyframes ledger-loader-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ledger-spinner-spin {
+  animation: ledger-spin 1.05s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.ledger-spinner-arc {
+  animation: ledger-arc-dash 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.ledger-spinner-inner {
+  animation: ledger-spin-reverse 1.8s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.ledger-loader-card {
+  animation: ledger-loader-enter 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes toast-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes toast-countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.toast-enter {
+  animation: toast-enter 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.toast-progress {
+  transform-origin: left center;
+  animation-name: toast-countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.toast-card:hover .toast-progress,
+.toast-card:focus-within .toast-progress {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ledger-shimmer::after,
+  .ledger-spinner-spin,
+  .ledger-spinner-arc,
+  .ledger-spinner-inner,
+  .ledger-loader-card,
+  .toast-enter,
+  .toast-progress {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @page {
@@ -17,12 +264,21 @@ body {
 }
 
 @media print {
+  :root,
+  :root.dark {
+    --surface-canvas: #ffffff !important;
+    --surface-paper: #ffffff !important;
+    --background: #ffffff !important;
+  }
+
   html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -42,6 +298,8 @@ body {
   }
 
   #proforma-print-sheet {
+    display: flex !important;
+    flex-direction: column !important;
     width: 100% !important;
     min-height: auto !important;
     padding: 0 !important;

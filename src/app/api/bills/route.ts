@@ -1,8 +1,9 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import {
   createBill,
-  normalizeBillInput,
   searchBills,
+  validateBillPayload,
 } from "@/lib/billQueries";
 import { validateBillDates } from "@/lib/dateValidation";
 
@@ -10,16 +11,8 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const referenceNo = searchParams.get("ref") ?? "";
-    const name = searchParams.get("name") ?? "";
-    const institution = searchParams.get("department") ?? "";
-    const examHeldIn = searchParams.get("session") ?? "";
 
-    const bills = await searchBills({
-      referenceNo,
-      name,
-      institution,
-      examHeldIn,
-    });
+    const bills = await searchBills({ referenceNo });
     return NextResponse.json({ bills });
   } catch (err) {
     console.error("Failed to search bills:", err);
@@ -33,11 +26,11 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const input = normalizeBillInput(body);
+    const { data: input, error } = validateBillPayload(body);
 
-    if (!input.claimant_name) {
+    if (!input || error) {
       return NextResponse.json(
-        { error: "Claimant Name is required" },
+        { error: error || "Invalid bill payload." },
         { status: 400 }
       );
     }
@@ -48,6 +41,7 @@ export async function POST(request: Request) {
     }
 
     const bill = await createBill(input);
+    revalidateTag("bills", { expire: 0 });
     return NextResponse.json({ bill }, { status: 201 });
   } catch (err) {
     console.error("Failed to create bill:", err);

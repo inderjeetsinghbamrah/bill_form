@@ -21,23 +21,56 @@ export function parseCalendarDate(input: string): Date | null {
   return date;
 }
 
-/** Validates Field 5 (From / To) dates and ensures To >= From. */
+function extractDateBounds(
+  value: string
+): { min: Date; max: Date } | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  let min: Date | null = null;
+  let max: Date | null = null;
+
+  for (const seg of trimmed.split(",")) {
+    const parts = seg.trim().split(/\s+to\s+/i);
+    for (const part of parts) {
+      const d = parseCalendarDate(part);
+      if (!d) return null;
+      if (!min || d.getTime() < min.getTime()) min = d;
+      if (!max || d.getTime() > max.getTime()) max = d;
+    }
+  }
+
+  return min && max ? { min, max } : null;
+}
+
+/** Validates Field 5 (From / To) single dates, comma-separated dates, and "to" ranges. */
 export function validateWorkFromTo(fromStr: string, toStr: string): string | null {
   const fromTrim = fromStr.trim();
   const toTrim = toStr.trim();
 
-  const fromDate = fromTrim ? parseCalendarDate(fromTrim) : null;
-  if (fromTrim && !fromDate) {
-    return `Particulars of work done: Invalid "From" date "${fromTrim}" (use DD/MM/YYYY).`;
-  }
+  const fromErr = validateDateExpression(
+    fromTrim,
+    'Particulars of work done ("From")'
+  );
+  if (fromErr) return fromErr;
 
-  const toDate = toTrim ? parseCalendarDate(toTrim) : null;
-  if (toTrim && !toDate) {
-    return `Particulars of work done: Invalid "To" date "${toTrim}" (use DD/MM/YYYY).`;
-  }
+  const toErr = validateDateExpression(
+    toTrim,
+    'Particulars of work done ("To")'
+  );
+  if (toErr) return toErr;
 
-  if (fromDate && toDate && toDate.getTime() < fromDate.getTime()) {
-    return `Particulars of work done: "To" date (${toTrim}) cannot be earlier than "From" date (${fromTrim}).`;
+  if (fromTrim && toTrim) {
+    const fromBounds = extractDateBounds(fromTrim);
+    const toBounds = extractDateBounds(toTrim);
+    if (
+      fromBounds &&
+      toBounds &&
+      (toBounds.min.getTime() < fromBounds.min.getTime() ||
+        toBounds.max.getTime() < fromBounds.max.getTime())
+    ) {
+      return `Particulars of work done: "To" date (${toTrim}) cannot be earlier than "From" date (${fromTrim}).`;
+    }
   }
 
   return null;
@@ -111,4 +144,73 @@ export function validateBillDates(input: {
   }
 
   return errors;
+}
+
+const DAY_MS = 86_400_000;
+const MAX_EXPAND_DAYS = 3660;
+
+function parseSegments(value: string): { start: Date; end: Date }[] | null {
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+
+  const segments: { start: Date; end: Date }[] = [];
+  for (const rawSeg of trimmed.split(",")) {
+    const seg = rawSeg.trim();
+    if (!seg) return null;
+    const parts = seg.split(/\s+to\s+/i);
+    if (parts.length === 1) {
+      const d = parseCalendarDate(parts[0]);
+      if (!d) return null;
+      segments.push({ start: d, end: d });
+    } else if (parts.length === 2) {
+      const start = parseCalendarDate(parts[0]);
+      const end = parseCalendarDate(parts[1]);
+      if (!start || !end || end.getTime() < start.getTime()) return null;
+      segments.push({ start, end });
+    } else {
+      return null;
+    }
+  }
+  return segments;
+}
+
+/**
+ * Calculates inclusive number of unique working days from Field 5 (From / To).
+ * - Single From + Single To -> inclusive span (e.g. 15-12-2026 to 18-12-2026 = 4).
+ * - Comma-separated dates and/or "to" ranges -> unique calendar days across all segments.
+ * Returns null if dates are empty or invalid.
+ */
+export function calculateWorkDays(fromStr: string, toStr: string): number | null {
+  const fromSegs = parseSegments(fromStr);
+  const toSegs = parseSegments(toStr);
+  if (!fromSegs || !toSegs) return null;
+  if (fromSegs.length === 0 && toSegs.length === 0) return null;
+
+  // Classic single "From" date + single "To" date -> inclusive range
+  if (
+    fromSegs.length === 1 &&
+    toSegs.length === 1 &&
+    fromSegs[0].start.getTime() === fromSegs[0].end.getTime() &&
+    toSegs[0].start.getTime() === toSegs[0].end.getTime()
+  ) {
+    const startMs = fromSegs[0].start.getTime();
+    const endMs = toSegs[0].start.getTime();
+    if (endMs < startMs) return null;
+    const diff = Math.round((endMs - startMs) / DAY_MS) + 1;
+    return diff <= MAX_EXPAND_DAYS ? diff : null;
+  }
+
+  // Multi-date / range expression -> count unique calendar days
+  const uniqueDays = new Set<number>();
+  for (const seg of [...fromSegs, ...toSegs]) {
+    const startDay = Math.round(seg.start.getTime() / DAY_MS);
+    const endDay = Math.round(seg.end.getTime() / DAY_MS);
+    if (endDay - startDay + 1 > MAX_EXPAND_DAYS) return null;
+    for (let day = startDay; day <= endDay; day++) {
+      uniqueDays.add(day);
+      if (uniqueDays.size > MAX_EXPAND_DAYS) return null;
+    }
+  }
+
+  return uniqueDays.size;
 }

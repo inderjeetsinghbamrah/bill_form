@@ -2,30 +2,45 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import type { SubjectOption } from "@/lib/types";
 
 interface SubjectComboboxProps {
   value: string;
   onChange: (value: string) => void;
-  options: string[];
+  onSelectOption?: (option: SubjectOption) => void;
+  options: SubjectOption[];
   placeholder?: string;
 }
 
-export function SubjectCombobox({
+export const SubjectCombobox = React.memo(function SubjectCombobox({
   value,
   onChange,
+  onSelectOption,
   options,
   placeholder = "Select or type subject",
 }: SubjectComboboxProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const indexedOptions = useMemo(
+    () =>
+      options.map((opt) => ({
+        opt,
+        searchText: `${opt.label} ${opt.code}`.toLowerCase(),
+      })),
+    [options]
+  );
+
   const filteredOptions = useMemo(() => {
+    if (!open) return [];
     const q = value.trim().toLowerCase();
-    if (!q) return options;
-    return options.filter((opt) => opt.toLowerCase().includes(q));
-  }, [options, value]);
+    if (!q) return indexedOptions;
+    return indexedOptions.filter((item) => item.searchText.includes(q));
+  }, [indexedOptions, value, open]);
 
   useEffect(() => {
+    if (!open) return;
+
     const handleClickOutside = (e: MouseEvent) => {
       if (
         containerRef.current &&
@@ -34,9 +49,19 @@ export function SubjectCombobox({
         setOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
 
   return (
     <div ref={containerRef} className="relative w-full h-full flex items-center">
@@ -49,44 +74,58 @@ export function SubjectCombobox({
           setOpen(true);
         }}
         placeholder={placeholder}
-        className="w-full bg-blue-50/40 focus:bg-blue-50 outline-none px-1 py-0.5 text-[11px] text-black placeholder:text-slate-400 pr-4"
+        className="w-full bg-[#f4f7fc] focus:bg-[#e9effb] outline-none px-1 py-0.5 text-[11px] text-black placeholder:text-[#7a869a] pr-4"
       />
       <button
         type="button"
         tabIndex={-1}
         onClick={() => setOpen((prev) => !prev)}
-        className="no-print absolute right-0.5 text-slate-500 hover:text-slate-800 p-0.5 cursor-pointer"
+        className="no-print absolute right-0.5 text-[#505d72] hover:text-[#152033] p-0.5 cursor-pointer"
         title="Show subjects"
+        aria-label="Show subjects"
       >
         <ChevronDown className="w-3 h-3" />
       </button>
 
       {open && (
-        <div className="no-print absolute left-0 top-full z-40 mt-0.5 w-64 max-h-48 overflow-y-auto bg-white border border-slate-300 rounded shadow-lg text-left">
+        <div className="no-print absolute left-0 top-full z-40 mt-0.5 w-72 max-h-56 overflow-y-auto bg-white border border-[#b8c2d0] rounded-md shadow-lg text-left">
           {filteredOptions.length > 0 ? (
-            filteredOptions.map((opt) => (
+            filteredOptions.map(({ opt }) => (
               <button
-                key={opt}
+                key={`${opt.label}::${opt.code}`}
                 type="button"
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  onChange(opt);
+                  if (onSelectOption) {
+                    onSelectOption(opt);
+                  } else {
+                    onChange(opt.label);
+                  }
                   setOpen(false);
                 }}
-                className={`w-full text-left px-2.5 py-1.5 text-xs hover:bg-blue-50 cursor-pointer ${
-                  opt === value ? "bg-blue-50 font-semibold text-[#0A1F68]" : "text-slate-800"
+                className={`w-full text-left px-2.5 py-1.5 text-xs hover:bg-[#eef1fa] cursor-pointer flex items-center justify-between gap-2 ${
+                  opt.label === value
+                    ? "bg-[#eef1fa] font-semibold text-[#0a1a78]"
+                    : "text-[#152033]"
                 }`}
               >
-                {opt}
+                <span className="truncate">{opt.label}</span>
+                {opt.code && (
+                  <span className="font-mono text-[10px] text-[#505d72] shrink-0">
+                    {opt.code}
+                  </span>
+                )}
               </button>
             ))
           ) : (
-            <div className="px-2.5 py-2 text-xs text-slate-500">
-              No matching preset — keeping &ldquo;{value}&rdquo;
+            <div className="px-2.5 py-2 text-xs text-[#505d72]">
+              {value.trim()
+                ? `No matching subject; keeping "${value.trim()}"`
+                : "No subjects configured in database yet. Type a custom subject."}
             </div>
           )}
         </div>
       )}
     </div>
   );
-}
+});

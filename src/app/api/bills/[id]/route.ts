@@ -1,9 +1,11 @@
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
+import { requireAdminApi } from "@/lib/adminAuth";
 import {
   deleteBill,
   getBillById,
-  normalizeBillInput,
   updateBill,
+  validateBillPayload,
 } from "@/lib/billQueries";
 import { validateBillDates } from "@/lib/dateValidation";
 
@@ -41,11 +43,33 @@ export async function PUT(request: Request, context: RouteContext) {
 
   try {
     const body = await request.json();
-    const input = normalizeBillInput(body);
+    const { admin } = await requireAdminApi(request);
 
-    if (!input.claimant_name) {
+    if (!admin) {
+      const providedRef = String(body?.reference_no ?? "").trim().toLowerCase();
+      if (!providedRef) {
+        return NextResponse.json(
+          { error: "Reference number or admin session is required to edit a bill." },
+          { status: 401 }
+        );
+      }
+      const existing = await getBillById(id);
+      if (!existing) {
+        return NextResponse.json({ error: "Bill not found" }, { status: 404 });
+      }
+      if (existing.reference_no.trim().toLowerCase() !== providedRef) {
+        return NextResponse.json(
+          { error: "Reference number does not match this bill." },
+          { status: 401 }
+        );
+      }
+    }
+
+    const { data: input, error } = validateBillPayload(body);
+
+    if (!input || error) {
       return NextResponse.json(
-        { error: "Claimant Name is required" },
+        { error: error || "Invalid bill payload." },
         { status: 400 }
       );
     }
@@ -59,6 +83,7 @@ export async function PUT(request: Request, context: RouteContext) {
     if (!bill) {
       return NextResponse.json({ error: "Bill not found" }, { status: 404 });
     }
+    revalidateTag("bills", { expire: 0 });
     return NextResponse.json({ bill });
   } catch (err) {
     console.error("Failed to update bill:", err);
@@ -69,7 +94,10 @@ export async function PUT(request: Request, context: RouteContext) {
   }
 }
 
-export async function DELETE(_request: Request, context: RouteContext) {
+export async function DELETE(request: Request, context: RouteContext) {
+  const { response } = await requireAdminApi(request);
+  if (response) return response;
+
   const { id } = await context.params;
   if (!UUID_REGEX.test(id)) {
     return NextResponse.json({ error: "Invalid bill ID" }, { status: 400 });
@@ -80,6 +108,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
     if (!deleted) {
       return NextResponse.json({ error: "Bill not found" }, { status: 404 });
     }
+    revalidateTag("bills", { expire: 0 });
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error("Failed to delete bill:", err);

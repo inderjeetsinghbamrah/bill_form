@@ -56,6 +56,7 @@ export function saveLocalRef(entry: LocalSavedRef): LocalSavedRef[] {
 
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event("psbte-local-refs-change"));
   } catch {
     // Ignore storage quota or private-mode errors
   }
@@ -70,8 +71,26 @@ export function removeLocalRef(referenceNo: string): LocalSavedRef[] {
   );
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event("psbte-local-refs-change"));
   } catch {
     // Ignore storage errors
   }
   return next;
+}
+
+export function subscribeLocalRefs(callback: () => void): () => void {
+  window.addEventListener("psbte-local-refs-change", callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener("psbte-local-refs-change", callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+export function getLocalRefsCountSnapshot(): number {
+  return getLocalSavedRefs().length;
+}
+
+export function getServerLocalRefsCountSnapshot(): number {
+  return 0;
 }

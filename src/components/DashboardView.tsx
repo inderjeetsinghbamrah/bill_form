@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { FilePlus2, FileText, Lock, Search } from "lucide-react";
 import type { DashboardStats, ProformaType } from "@/lib/types";
+import { formatINR } from "@/lib/billFormat";
+import { MobileDashboardView } from "./MobileDashboardView";
 
 interface DashboardViewProps {
   stats: DashboardStats;
@@ -13,16 +15,6 @@ interface DashboardViewProps {
   onOpenRetrieve: (refQuery?: string) => void;
   onPreloadProforma?: () => void;
   onPreloadRetrieve?: () => void;
-}
-
-const INR_FORMATTER = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 2,
-});
-
-function formatINR(amount: number): string {
-  return INR_FORMATTER.format(amount || 0);
 }
 
 export const DashboardView = React.memo(function DashboardView({
@@ -53,7 +45,18 @@ export const DashboardView = React.memo(function DashboardView({
   };
 
   return (
-    <div className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <>
+      <MobileDashboardView
+        stats={stats}
+        proformas={proformas}
+        loading={loading}
+        statsError={statsError}
+        onOpenProforma={onOpenProforma}
+        onOpenRetrieve={onOpenRetrieve}
+        onPreloadProforma={onPreloadProforma}
+        onPreloadRetrieve={onPreloadRetrieve}
+      />
+      <div className="hidden md:block w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
       {/* Desk Heading & Primary Actions */}
       <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[var(--rule)]">
         <div className="space-y-1 max-w-2xl">
@@ -402,6 +405,7 @@ export const DashboardView = React.memo(function DashboardView({
           </p>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 });

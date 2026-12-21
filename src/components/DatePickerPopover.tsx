@@ -10,6 +10,7 @@ interface DatePickerPopoverProps {
   placeholder?: string;
   align?: "left" | "center";
   className?: string;
+  variant?: "sheet" | "field";
 }
 
 const MONTH_NAMES = [
@@ -42,7 +43,9 @@ export function DatePickerPopover({
   placeholder = "DD/MM/YYYY",
   align = "center",
   className = "",
+  variant = "sheet",
 }: DatePickerPopoverProps) {
+  const isField = variant === "field";
   const [open, setOpen] = useState(false);
   const [pickMode, setPickMode] = useState<"single" | "range">(
     allowRanges ? "range" : "single"
@@ -165,36 +168,60 @@ export function DatePickerPopover({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className={`w-full bg-[#f4f7fc] focus:bg-[#e9effb] outline-none px-1 pr-5 text-black placeholder:text-[#7a869a] ${
-          align === "center" ? "text-center" : "text-left"
-        } ${className}`}
+        className={
+          isField
+            ? `w-full h-11 px-3 pr-11 text-base sm:text-sm bg-[var(--surface-subtle)] text-[var(--ink)] border border-[var(--rule)] rounded-lg placeholder:text-[var(--ink-subtle)] focus:outline-none focus:border-[var(--focus-ring)] ${className}`
+            : `w-full bg-[#f4f7fc] focus:bg-[#e9effb] outline-none px-1 pr-5 text-black placeholder:text-[#7a869a] ${
+                align === "center" ? "text-center" : "text-left"
+              } ${className}`
+        }
       />
       <button
         type="button"
-        tabIndex={-1}
+        tabIndex={isField ? 0 : -1}
         onClick={toggleCalendar}
         title="Open calendar"
         aria-label="Open calendar"
-        className="no-print absolute right-0.5 text-[#505d72] hover:text-[#0a1a78] p-0.5 cursor-pointer"
+        className={
+          isField
+            ? "no-print absolute right-1.5 w-8 h-8 rounded-md flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--accent)] hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
+            : "no-print absolute right-0.5 text-[#505d72] hover:text-[#0a1a78] p-0.5 cursor-pointer"
+        }
       >
-        <Calendar className="w-3.5 h-3.5" />
+        <Calendar className={isField ? "w-4 h-4" : "w-3.5 h-3.5"} />
       </button>
 
       {open && (
-        <div className="no-print absolute left-0 top-full z-50 mt-1 w-64 bg-white border border-[#b8c2d0] rounded-lg shadow-lg p-2.5 text-[#152033]">
+        <div
+          className={
+            isField
+              ? "no-print absolute left-0 top-full z-50 mt-1.5 w-[min(18rem,calc(100vw-2.5rem))] bg-[var(--surface-paper)] border border-[var(--rule-strong)] rounded-xl shadow-xl p-3 text-[var(--ink)]"
+              : "no-print absolute left-0 top-full z-50 mt-1 w-64 bg-white border border-[#b8c2d0] rounded-lg shadow-lg p-2.5 text-[#152033]"
+          }
+        >
           {/* Mode Switcher when ranges allowed */}
           {allowRanges && (
-            <div className="flex items-center justify-between gap-1 mb-2 bg-[#f4f6f9] border border-[#d3d9e2] p-0.5 rounded-md text-[11px]">
+            <div
+              className={`flex items-center justify-between gap-1 mb-2 p-0.5 rounded-md text-[11px] border ${
+                isField
+                  ? "bg-[var(--surface-subtle)] border-[var(--rule)]"
+                  : "bg-[#f4f6f9] border-[#d3d9e2]"
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => {
                   setPickMode("range");
                   setRangeStart(null);
                 }}
-                className={`flex-1 py-1 rounded font-medium cursor-pointer ${
+                className={`flex-1 py-1.5 rounded font-medium cursor-pointer ${
                   pickMode === "range"
-                    ? "bg-white text-[#0a1a78] border border-[#d3d9e2]"
-                    : "text-[#505d72]"
+                    ? isField
+                      ? "bg-[var(--surface-paper)] text-[var(--accent)] border border-[var(--rule)]"
+                      : "bg-white text-[#0a1a78] border border-[#d3d9e2]"
+                    : isField
+                      ? "text-[var(--ink-muted)]"
+                      : "text-[#505d72]"
                 }`}
               >
                 Date range
@@ -205,10 +232,14 @@ export function DatePickerPopover({
                   setPickMode("single");
                   setRangeStart(null);
                 }}
-                className={`flex-1 py-1 rounded font-medium cursor-pointer ${
+                className={`flex-1 py-1.5 rounded font-medium cursor-pointer ${
                   pickMode === "single"
-                    ? "bg-white text-[#0a1a78] border border-[#d3d9e2]"
-                    : "text-[#505d72]"
+                    ? isField
+                      ? "bg-[var(--surface-paper)] text-[var(--accent)] border border-[var(--rule)]"
+                      : "bg-white text-[#0a1a78] border border-[#d3d9e2]"
+                    : isField
+                      ? "text-[var(--ink-muted)]"
+                      : "text-[#505d72]"
                 }`}
               >
                 Single date
@@ -222,25 +253,37 @@ export function DatePickerPopover({
               type="button"
               onClick={prevMonth}
               aria-label="Previous month"
-              className="p-1 hover:bg-[#edf1f6] rounded cursor-pointer"
+              className={`p-1.5 rounded cursor-pointer ${
+                isField ? "hover:bg-[var(--surface-subtle)]" : "hover:bg-[#edf1f6]"
+              }`}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="text-xs font-semibold text-[#152033]">
+            <span
+              className={`text-xs font-semibold ${
+                isField ? "text-[var(--ink)]" : "text-[#152033]"
+              }`}
+            >
               {MONTH_NAMES[viewMonth]} {viewYear}
             </span>
             <button
               type="button"
               onClick={nextMonth}
               aria-label="Next month"
-              className="p-1 hover:bg-[#edf1f6] rounded cursor-pointer"
+              className={`p-1.5 rounded cursor-pointer ${
+                isField ? "hover:bg-[var(--surface-subtle)]" : "hover:bg-[#edf1f6]"
+              }`}
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
 
           {/* Weekday Headers */}
-          <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-semibold text-[#667389] mb-1">
+          <div
+            className={`grid grid-cols-7 gap-0.5 text-center text-[10px] font-semibold mb-1 ${
+              isField ? "text-[var(--ink-subtle)]" : "text-[#667389]"
+            }`}
+          >
             {WEEKDAYS.map((w) => (
               <div key={w}>{w}</div>
             ))}
@@ -258,10 +301,12 @@ export function DatePickerPopover({
                   key={day}
                   type="button"
                   onClick={() => handleDayClick(day)}
-                  className={`py-1 rounded text-[11px] font-medium cursor-pointer ${
+                  className={`py-1.5 rounded text-[11px] font-medium cursor-pointer ${
                     selectedStart
-                      ? "bg-[#0a1a78] text-white font-semibold"
-                      : "hover:bg-[#eef1fa] text-[#152033]"
+                      ? "bg-[var(--accent-btn)] text-white font-semibold"
+                      : isField
+                        ? "hover:bg-[var(--accent-soft)] text-[var(--ink)]"
+                        : "hover:bg-[#eef1fa] text-[#152033]"
                   }`}
                 >
                   {day}
@@ -271,17 +316,23 @@ export function DatePickerPopover({
           </div>
 
           {/* Helper & Actions */}
-          <div className="mt-2 pt-2 border-t border-[#d3d9e2] flex items-center justify-between text-[10px] text-[#505d72]">
+          <div
+            className={`mt-2 pt-2 border-t flex items-center justify-between text-[10px] ${
+              isField
+                ? "border-[var(--rule)] text-[var(--ink-muted)]"
+                : "border-[#d3d9e2] text-[#505d72]"
+            }`}
+          >
             <span>
               {allowRanges
                 ? pickMode === "range"
                   ? rangeStart
-                    ? "Click end date"
-                    : "Click start date"
-                  : "Click date to add"
-                : "Click date"}
+                    ? "Tap end date"
+                    : "Tap start date"
+                  : "Tap date to add"
+                : "Tap date"}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               {value && (
                 <button
                   type="button"
@@ -289,7 +340,9 @@ export function DatePickerPopover({
                     onChange("");
                     setRangeStart(null);
                   }}
-                  className="text-[#9f1239] hover:underline cursor-pointer"
+                  className={`hover:underline cursor-pointer ${
+                    isField ? "text-[var(--danger)]" : "text-[#9f1239]"
+                  }`}
                 >
                   Clear
                 </button>
@@ -297,7 +350,11 @@ export function DatePickerPopover({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="text-[#152033] hover:text-[#0a1a78] font-semibold cursor-pointer inline-flex items-center gap-0.5"
+                className={`font-semibold cursor-pointer inline-flex items-center gap-0.5 ${
+                  isField
+                    ? "text-[var(--ink)] hover:text-[var(--accent)]"
+                    : "text-[#152033] hover:text-[#0a1a78]"
+                }`}
               >
                 <X className="w-3 h-3" />
                 Done

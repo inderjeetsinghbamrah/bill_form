@@ -15,6 +15,13 @@ import {
   validateWorkFromTo,
 } from "@/lib/dateValidation";
 import { stripSchemeFromClassName } from "@/lib/classCode";
+import {
+  DESIGNATION_OPTIONS,
+  FIXED_INSTITUTION,
+  formatMoney,
+  formatTotalClose,
+  isBillRowEmpty,
+} from "@/lib/billFormat";
 import { SubjectCombobox } from "./SubjectCombobox";
 import { ClassCombobox } from "./ClassCombobox";
 import { DatePickerPopover } from "./DatePickerPopover";
@@ -44,49 +51,9 @@ interface BillProformaSheetProps {
   onSetRowCount?: (count: number) => void;
 }
 
-function formatMoney(value: number | null | undefined): string {
-  if (
-    value === null ||
-    value === undefined ||
-    !Number.isFinite(value) ||
-    value === 0
-  ) {
-    return "";
-  }
-  return Number.isInteger(value) ? `${value}.00` : value.toFixed(2);
-}
-
-function formatTotalClose(value: number | null | undefined): string {
-  if (
-    value === null ||
-    value === undefined ||
-    !Number.isFinite(value) ||
-    value <= 0
-  ) {
-    return "";
-  }
-  const numStr = Number.isInteger(value) ? String(value) : value.toFixed(2);
-  return `${numStr} /-`;
-}
-
-function isBillRowEmpty(row: BillItemInput | null | undefined): boolean {
-  if (!row) return true;
-  return (
-    !row.exam_date.trim() &&
-    !row.shift_m &&
-    !row.shift_e &&
-    !row.subject.trim() &&
-    !row.subject_code.trim() &&
-    !row.class_name.trim() &&
-    (row.no_of_students === null || row.no_of_students === 0)
-  );
-}
-
 const MIN_PRINT_ROWS = 10;
 const EMPTY_CLASS_OPTIONS: ClassOption[] = [];
 const EMPTY_EXAM_SESSIONS: string[] = [];
-const DESIGNATION_OPTIONS = ["Lecturer", "Sr. Lecturer", "HOD"];
-const FIXED_INSTITUTION = "Govt. Polytechnic College, Bathinda";
 const INLINE_INPUT_CLASS =
   "w-full bg-[#f4f7fc] focus:bg-[#e9effb] outline-none px-1 text-black placeholder:text-[#7a869a]";
 

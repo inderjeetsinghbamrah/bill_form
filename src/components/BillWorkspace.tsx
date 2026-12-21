@@ -38,8 +38,12 @@ import { amountToIndianWords } from "@/lib/numberToWords";
 import { hasLocalSavedRef, saveLocalRef } from "@/lib/localBillRefs";
 import { calculateWorkDays, validateBillDates } from "@/lib/dateValidation";
 import { validateBillAmountsAndMeta } from "@/lib/formValidation";
+import { isBillRowEmpty } from "@/lib/billFormat";
 import { ProformaSelector } from "./ProformaSelector";
 import { DashboardView } from "./DashboardView";
+import { MobileTopBar, MobileBottomBar } from "./MobileAppBars";
+import { MobileAppDrawer } from "./MobileAppDrawer";
+import { MobilePreviewWrapper } from "./MobilePreviewWrapper";
 import {
   BrandStripe,
   CenteredLoader,
@@ -51,11 +55,24 @@ import { useToast } from "./ToastProvider";
 const loadProformaSheet = () =>
   import("./BillProformaSheet").then((m) => m.BillProformaSheet);
 
+const loadMobileBillForm = () =>
+  import("./MobileBillForm").then((m) => m.MobileBillForm);
+
 const loadRetrieveDrawer = () =>
   import("./RetrieveBillDrawer").then((m) => m.RetrieveBillDrawer);
 
 const BillProformaSheet = dynamic(loadProformaSheet, {
   loading: () => <ProformaSheetSkeleton />,
+});
+
+const MobileBillForm = dynamic(loadMobileBillForm, {
+  loading: () => (
+    <div className="md:hidden p-4 space-y-3">
+      <div className="h-14 rounded-2xl ledger-shimmer" />
+      <div className="h-44 rounded-2xl ledger-shimmer" />
+      <div className="h-44 rounded-2xl ledger-shimmer" />
+    </div>
+  ),
 });
 
 const RetrieveBillDrawer = dynamic(loadRetrieveDrawer, {
@@ -87,18 +104,6 @@ const FALLBACK_PROFORMAS: ProformaType[] = [
     sort_order: 10,
   },
 ];
-
-function isBillRowEmpty(row: BillItemInput): boolean {
-  return (
-    !row.exam_date.trim() &&
-    !row.shift_m &&
-    !row.shift_e &&
-    !row.subject.trim() &&
-    !row.subject_code.trim() &&
-    !row.class_name.trim() &&
-    (row.no_of_students === null || row.no_of_students === 0)
-  );
-}
 
 function createEmptyItem(serialNo: number): BillItemInput {
   return {
@@ -234,6 +239,7 @@ export function BillWorkspace({
   const [mode, setMode] = useState<"edit" | "preview">("edit");
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [drawerQuery, setDrawerQuery] = useState("");
   const [drawerSession, setDrawerSession] = useState(0);
 
@@ -283,6 +289,7 @@ export function BillWorkspace({
 
   const preloadProforma = useCallback(() => {
     void loadProformaSheet();
+    void loadMobileBillForm();
   }, []);
 
   const preloadRetrieve = useCallback(() => {
@@ -843,6 +850,22 @@ export function BillWorkspace({
   }, [mode, validateBeforeProceed]);
 
   const isDashboard = activeView === "dashboard";
+  const defaultProformaSlug = activeProformas[0]?.slug ?? "practical-bill";
+
+  const filledRowsCount = useMemo(
+    () => form.items.filter((item) => !isBillRowEmpty(item)).length,
+    [form.items]
+  );
+
+  const handleToggleMode = useCallback(() => {
+    if (mode === "edit") {
+      if (validateBeforeProceed(false)) {
+        setMode("preview");
+      }
+    } else {
+      setMode("edit");
+    }
+  }, [mode, validateBeforeProceed]);
 
   const isBusy = saving || loadingBillId !== null || statsLoading;
   const busyLabel = saving
@@ -859,8 +882,21 @@ export function BillWorkspace({
       <BrandStripe />
       <CenteredLoader active={isBusy} label={busyLabel} />
 
-      {/* Top Navigation & Action Bar */}
-      <header className="no-print sticky top-0 z-30 bg-[var(--surface-paper)] border-b border-[var(--rule)] px-4 sm:px-6 min-h-14 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      {/* Mobile Top App Bar (Mobile Devices Only) */}
+      <MobileTopBar
+        isDashboard={isDashboard}
+        proformaTitle={activeProforma.name}
+        mode={mode}
+        referenceNo={referenceNo}
+        copiedRef={copiedRef}
+        onOpenMenu={() => setMobileMenuOpen(true)}
+        onGoDashboard={handleGoDashboard}
+        onOpenRetrieve={() => handleOpenRetrieve()}
+        onCopyRef={() => void handleCopyRef()}
+      />
+
+      {/* Desktop Top Navigation & Action Bar */}
+      <header className="no-print hidden md:flex sticky top-0 z-30 bg-[var(--surface-paper)] border-b border-[var(--rule)] px-4 sm:px-6 min-h-14 flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex flex-wrap items-center gap-3 sm:gap-5">
           <button
             type="button"
@@ -1054,84 +1090,83 @@ export function BillWorkspace({
           />
         </main>
       ) : (
-        <main className="flex-1 py-4 sm:py-6 px-2.5 sm:px-6 overflow-x-auto print:p-0 print:overflow-visible print:flex-none">
-          <div className="no-print sm:hidden mb-2.5 px-3 py-2 rounded-md border border-[var(--rule)] bg-[var(--surface-paper)] text-xs text-[var(--ink-muted)] text-center">
-            Swipe horizontally to view and fill the full A4 bill sheet.
-          </div>
+        <main className="flex-1 md:py-6 md:px-6 overflow-x-visible md:overflow-x-auto print:p-0 print:overflow-visible print:flex-none">
           {justSavedRef && (
-            <div
-              role="status"
-              className="no-print mx-auto mb-4 flex flex-col gap-3 rounded-lg border border-amber-400/70 bg-amber-50 px-4 py-3 text-amber-950 shadow-sm"
-              style={{ width: "210mm", maxWidth: "100%" }}
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1 text-xs leading-relaxed">
-                  <div className="font-semibold text-sm">
-                    Bill saved — Save your Reference Number:{" "}
-                    <span className="font-mono underline decoration-amber-600/60">
-                      {justSavedRef}
-                    </span>
+            <div className="no-print px-3.5 pt-3 md:px-0 md:pt-0">
+              <div
+                role="status"
+                className="mx-auto mb-3 md:mb-4 flex flex-col gap-3 rounded-xl md:rounded-lg border border-amber-400/70 bg-amber-50 px-4 py-3 text-amber-950 shadow-sm"
+                style={{ width: "210mm", maxWidth: "100%" }}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1 text-xs leading-relaxed">
+                    <div className="font-semibold text-sm">
+                      Bill saved — Save your Reference Number:{" "}
+                      <span className="font-mono underline decoration-amber-600/60">
+                        {justSavedRef}
+                      </span>
+                    </div>
+                    <p>
+                      <strong>
+                        Without this reference number, your bill details cannot be
+                        retrieved or edited later
+                      </strong>{" "}
+                      because submitted bills are not published on the portal.
+                    </p>
+                    <p className="text-amber-900/90">
+                      Would you like to save this reference number in{" "}
+                      <strong>this browser</strong> for easy selection next time?
+                      Details saved locally stay on your system only and are not
+                      visible to other users publicly or on any other device.
+                    </p>
                   </div>
-                  <p>
-                    <strong>
-                      Without this reference number, your bill details cannot be
-                      retrieved or edited later
-                    </strong>{" "}
-                    because submitted bills are not published on the portal.
-                  </p>
-                  <p className="text-amber-900/90">
-                    Would you like to save this reference number in{" "}
-                    <strong>this browser</strong> for easy selection next time?
-                    Details saved locally stay on your system only and are not
-                    visible to other users publicly or on any other device.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleSaveRefLocally}
-                    disabled={savedLocally}
-                    className={`h-8 px-3 text-xs font-medium rounded-md inline-flex items-center gap-1.5 transition-colors ${
-                      savedLocally
-                        ? "bg-emerald-700 text-white cursor-default"
-                        : "bg-[#0a1a78] text-white hover:bg-[#07135c] cursor-pointer"
-                    }`}
-                  >
-                    {savedLocally ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        Saved on this device
-                      </>
-                    ) : (
-                      <>
-                        <BookmarkPlus className="w-3.5 h-3.5" />
-                        Save on this device
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void copyRefToClipboard(justSavedRef)}
-                    className="h-8 px-3 text-xs font-medium bg-amber-900 text-white hover:bg-amber-950 rounded-md inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    Copy Ref No.
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setJustSavedRef(null)}
-                    className="h-8 px-2.5 text-xs font-medium text-amber-900 hover:bg-amber-200/60 rounded-md cursor-pointer transition-colors"
-                  >
-                    Dismiss
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleSaveRefLocally}
+                      disabled={savedLocally}
+                      className={`h-8 px-3 text-xs font-medium rounded-md inline-flex items-center gap-1.5 transition-colors ${
+                        savedLocally
+                          ? "bg-emerald-700 text-white cursor-default"
+                          : "bg-[#0a1a78] text-white hover:bg-[#07135c] cursor-pointer"
+                      }`}
+                    >
+                      {savedLocally ? (
+                        <>
+                          <Check className="w-3.5 h-3.5" />
+                          Saved on this device
+                        </>
+                      ) : (
+                        <>
+                          <BookmarkPlus className="w-3.5 h-3.5" />
+                          Save on this device
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void copyRefToClipboard(justSavedRef)}
+                      className="h-8 px-3 text-xs font-medium bg-amber-900 text-white hover:bg-amber-950 rounded-md inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy Ref No.
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setJustSavedRef(null)}
+                      className="h-8 px-2.5 text-xs font-medium text-amber-900 hover:bg-amber-200/60 rounded-md cursor-pointer transition-colors"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           )}
-          <div className="print-only-container">
-            <BillProformaSheet
+
+          {mode === "edit" && (
+            <MobileBillForm
               data={effectiveForm}
-              mode={mode}
               formHeading={activeProforma.form_heading}
               badgeLabel={activeProforma.badge_label}
               defaultRate={activeDefaultRate}
@@ -1139,16 +1174,100 @@ export function BillWorkspace({
               examSessionOptions={initialExamSessions}
               subjectOptions={subjectOptions}
               classOptions={classOptions}
+              saving={saving}
+              editingId={editingId}
               onToggleBillType={toggleBillType}
               onUpdateField={updateField}
               onUpdateItem={updateItem}
               onAddRow={addRow}
               onRemoveRow={removeRow}
               onSetRowCount={setRowCount}
+              onPreviewA4={handleToggleMode}
+              onSubmit={() => void handleSubmit()}
+              onPrintPdf={handlePrintPdf}
             />
+          )}
+
+          <div
+            className={`print-only-container ${
+              mode === "edit"
+                ? "max-md:hidden print:block"
+                : "px-2.5 pt-3 md:p-0 print:p-0"
+            }`}
+          >
+            <MobilePreviewWrapper
+              isMobilePreviewActive={mode === "preview"}
+              onBackToEdit={() => setMode("edit")}
+            >
+              <BillProformaSheet
+                data={effectiveForm}
+                mode={mode}
+                formHeading={activeProforma.form_heading}
+                badgeLabel={activeProforma.badge_label}
+                defaultRate={activeDefaultRate}
+                lockedBillType={lockedBillType}
+                examSessionOptions={initialExamSessions}
+                subjectOptions={subjectOptions}
+                classOptions={classOptions}
+                onToggleBillType={toggleBillType}
+                onUpdateField={updateField}
+                onUpdateItem={updateItem}
+                onAddRow={addRow}
+                onRemoveRow={removeRow}
+                onSetRowCount={setRowCount}
+              />
+            </MobilePreviewWrapper>
           </div>
         </main>
       )}
+
+      {/* Mobile Bottom Navigation / Action Bar */}
+      <MobileBottomBar
+        isDashboard={isDashboard}
+        mode={mode}
+        editingId={editingId}
+        referenceNo={referenceNo}
+        savedLocally={savedLocally}
+        copiedRef={copiedRef}
+        saving={saving}
+        totalAmount={effectiveForm.total_amount}
+        filledRowsCount={filledRowsCount}
+        onGoDashboard={handleGoDashboard}
+        onOpenNewBill={() => handleOpenProforma(defaultProformaSlug)}
+        onOpenRetrieve={() => handleOpenRetrieve()}
+        onOpenMenu={() => setMobileMenuOpen(true)}
+        onNewForm={handleNewForm}
+        onToggleMode={handleToggleMode}
+        onSubmit={() => void handleSubmit()}
+        onPrintPdf={handlePrintPdf}
+        onCopyRef={() => void handleCopyRef()}
+        onSaveRefLocally={handleSaveRefLocally}
+      />
+
+      {/* Mobile Hamburger Slide-Over App Drawer */}
+      <MobileAppDrawer
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        isDashboard={isDashboard}
+        proformas={catalogProformas}
+        activeProformaSlug={activeProforma.slug}
+        mode={mode}
+        editingId={editingId}
+        referenceNo={referenceNo}
+        savedLocally={savedLocally}
+        copiedRef={copiedRef}
+        saving={saving}
+        onGoDashboard={handleGoDashboard}
+        onOpenProforma={handleOpenProforma}
+        onOpenRetrieve={() => handleOpenRetrieve()}
+        onNewForm={handleNewForm}
+        onDuplicateCurrent={handleDuplicateCurrent}
+        onToggleMode={handleToggleMode}
+        onSubmit={() => void handleSubmit()}
+        onPrintPdf={handlePrintPdf}
+        onCopyRef={() => void handleCopyRef()}
+        onSaveRefLocally={handleSaveRefLocally}
+      />
 
       {drawerOpen && (
         <RetrieveBillDrawer

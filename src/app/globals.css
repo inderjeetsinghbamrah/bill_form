@@ -297,6 +297,14 @@ body {
     border: none !important;
   }
 
+  .mobile-a4-outer,
+  .mobile-a4-inner {
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    transform: none !important;
+  }
+
   #proforma-print-sheet {
     display: flex !important;
     flex-direction: column !important;
